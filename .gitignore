@@ -4,3 +4,4 @@
 aidocs
 __pycache__/
 secrets.md
+argocd/secrets/repository-secret.yml
