@@ -5,7 +5,7 @@ module "eks" {
   cluster_name    = "cloudmart-cluster"
   cluster_version = "1.30"
 
-  cluster_endpoint_public_access  = true
+  cluster_endpoint_public_access = true
 
   vpc_id                   = aws_vpc.main.id
   subnet_ids               = [aws_subnet.private_1.id, aws_subnet.private_2.id]
@@ -23,8 +23,40 @@ module "eks" {
     }
   }
 
-  # Grant cluster admin permissions to the Terraform IAM user
-  enable_cluster_creator_admin_permissions = true
+  # Keep the original Terraform admin and add Chamika as an explicit EKS admin.
+  enable_cluster_creator_admin_permissions = false
+
+  access_entries = {
+    cluster_creator = {
+      principal_arn = "arn:aws:iam::834340105635:user/terraform-admin"
+
+      policy_associations = {
+        admin = {
+          policy_arn = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+          access_scope = {
+            type = "cluster"
+          }
+        }
+      }
+    }
+
+    chamika_admin = {
+      principal_arn = "arn:aws:iam::834340105635:user/Chamika"
+
+      policy_associations = {
+        admin = {
+          policy_arn = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
+          access_scope = {
+            type = "cluster"
+          }
+        }
+      }
+    }
+  }
+
+  kms_key_administrators = [
+    "arn:aws:iam::834340105635:user/Chamika",
+  ]
 
   tags = {
     Environment = "dev"

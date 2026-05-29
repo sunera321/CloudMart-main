@@ -4,3 +4,4 @@
 .terraform.lock.hcl
 aidocs
 __pycache__/
+secrets.md
