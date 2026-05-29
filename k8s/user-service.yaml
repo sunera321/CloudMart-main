@@ -24,7 +24,7 @@ spec:
       # serviceAccountName: user-service-sa
       containers:
       - name: user-service
-        image: <YOUR-REGISTRY>/user-service:latest
+        image: 834340105635.dkr.ecr.us-east-1.amazonaws.com/cloudmart-user:latest
         ports:
         - containerPort: 8003
         env:

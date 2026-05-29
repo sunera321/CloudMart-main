@@ -22,7 +22,7 @@ spec:
     spec:
       containers:
       - name: frontend
-        image: <YOUR-REGISTRY>/frontend:latest
+        image: 834340105635.dkr.ecr.us-east-1.amazonaws.com/cloudmart-frontend:latest
         ports:
         - containerPort: 80
         resources:

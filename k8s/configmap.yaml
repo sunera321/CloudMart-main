@@ -8,7 +8,7 @@ metadata:
   namespace: cloudmart-prod
 data:
   # Product Service
-  PRODUCT_STORE_BACKEND: "memory"   # Change to dynamodb|firestore|cosmosdb
+  PRODUCT_STORE_BACKEND: "dynamodb"   # Change to dynamodb|firestore|cosmosdb
 
   # Order Service
   PRODUCT_SERVICE_URL: "http://product-service:8001"
@@ -22,3 +22,10 @@ data:
 
   # User Service
   USER_DB_BACKEND: "memory"         # Change to postgres
+  
+  DYNAMODB_TABLE: "cloudmart-products-adb8ce79"
+
+  AWS_REGION: "us-east-1"
+
+  SQS_QUEUE_URL: "https://sqs.us-east-1.amazonaws.com/834340105635/cloudmart-orders-queue-adb8ce79"
+

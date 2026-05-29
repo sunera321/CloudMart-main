@@ -174,63 +174,218 @@ class DynamoDBStore:
     """
 
     def __init__(self):
-        # TODO: import boto3; create dynamodb resource
-        # self.table = boto3.resource('dynamodb').Table(os.environ['DYNAMODB_TABLE'])
-        raise NotImplementedError(
-            "DynamoDB store not implemented yet. "
-            "See the assignment brief Section 3.3 for guidance."
+        # Import boto3 — AWS SDK for Python
+        # This connects to your AWS DynamoDB table
+        import boto3
+        
+        # Create a DynamoDB resource — this gives us a connection to DynamoDB
+        # The region is read from AWS_REGION environment variable (or defaults to us-east-1)
+        dynamodb = boto3.resource('dynamodb', region_name=os.environ.get('AWS_REGION', 'us-east-1'))
+        
+        # Get the table reference from environment variable DYNAMODB_TABLE
+        # Your table name is: cloudmart-products-adb8ce79 (from Terraform)
+        table_name = os.environ['DYNAMODB_TABLE']
+        self.table = dynamodb.Table(table_name)
+        
+        # On startup, seed the table with default products if it's empty
+        # This ensures the table has some products to show
+        self._seed_products()
+        
+    def _seed_products(self):
+        """
+        Add seed products to DynamoDB if the table is empty.
+        This is called once on startup.
+        """
+        # Check if table has any items — use get_item on first product
+        response = self.table.get_item(Key={'id': 'prod-001'})
+        
+        # If 'Item' key exists in response, the product already exists, so skip seeding
+        if 'Item' in response:
+            logger.info("Products already exist in DynamoDB, skipping seed")
+            return
+        
+        # If table is empty, add all seed products one by one
+        logger.info("Seeding DynamoDB with initial products")
+        for product in SEED_PRODUCTS:
+            # Put item — this writes the product to the table
+            # Each product has an 'id' field which is the primary key
+            self.table.put_item(Item=product)
+
+    def get_all(self, category=None, search=None):
+        """
+        Get all products, optionally filtered by category or search term.
+        InMemoryStore uses dictionary.values(), but DynamoDB requires a table scan.
+        """
+        # Scan the entire table — returns all items
+        # This is less efficient than a query (which uses indexes), but works for small tables
+        response = self.table.scan()
+        
+        # Extract the 'Items' list from the response
+        # response['Items'] contains all products from the table
+        results = response.get('Items', [])
+        
+        # Filter by category if provided
+        # Same logic as InMemoryStore: loop through products and keep only matching ones
+        if category:
+            results = [p for p in results if p.get('category') == category]
+        
+        # Filter by search term if provided
+        # Check if search query (lowercased) appears in product name or description
+        if search:
+            q = search.lower()
+            results = [
+                p
+                for p in results
+                if q in p.get('name', '').lower() or q in p.get('description', '').lower()
+            ]
+        
+        # Return the filtered list
+        return results
+
+    def get_by_id(self, product_id):
+        """
+        Get a single product by ID.
+        InMemoryStore uses dictionary.get(), DynamoDB uses get_item().
+        """
+        # Get item from DynamoDB using the product ID as the primary key
+        # Key parameter is always {'id': product_id} because 'id' is your partition key
+        response = self.table.get_item(Key={'id': product_id})
+        
+        # The 'Item' key in response contains the product if it exists, or it's missing if not found
+        # Return the product or None
+        return response.get('Item')
+
+    def create(self, data):
+        """
+        Create a new product.
+        InMemoryStore adds to dictionary, DynamoDB uses put_item().
+        """
+        # Generate a unique product ID, same as InMemoryStore
+        product_id = f"prod-{uuid.uuid4().hex[:6]}"
+        
+        # Build the product object with the same fields as InMemoryStore
+        product = {
+            'id': product_id,
+            'name': data['name'],
+            'description': data.get('description', ''),
+            'price': float(data['price']),
+            'category': data.get('category', 'general'),
+            'stock': int(data.get('stock', 0)),
+            'imageUrl': data.get('imageUrl', ''),
+            'createdAt': datetime.utcnow().isoformat() + 'Z',
+        }
+        
+        # Write the product to DynamoDB
+        # put_item writes a new item or overwrites an existing one
+        self.table.put_item(Item=product)
+        
+        # Return the created product (same as InMemoryStore)
+        return product
+
+    def update(self, product_id, data):
+        """
+        Update an existing product.
+        InMemoryStore modifies the dictionary, DynamoDB uses update_item().
+        """
+        # Build the update expression — tells DynamoDB which fields to change
+        # For example: SET #n = :n, #p = :p, updatedAt = :ua
+        # The # prefix is used for attribute names (to avoid conflicts with reserved words)
+        # The : prefix is used for values
+        
+        # First, check if the product exists
+        product = self.get_by_id(product_id)
+        if product is None:
+            # Product not found, return None
+            return None
+        
+        # Update only the fields that were provided in the request
+        # Build a dict of {field_name: new_value} for fields that changed
+        update_fields = {}
+        for key in ['name', 'description', 'price', 'category', 'stock', 'imageUrl']:
+            if key in data:
+                update_fields[key] = data[key]
+        
+        # Add the updatedAt timestamp
+        update_fields['updatedAt'] = datetime.utcnow().isoformat() + 'Z'
+        
+        # Build the SET clause for the update expression
+        # Example: SET #n = :n, #p = :p, updatedAt = :ua
+        set_clauses = []
+        expression_attribute_names = {}
+        expression_attribute_values = {}
+        
+        for key, value in update_fields.items():
+            # For reserved words like 'price', use attribute names (#)
+            expr_key = f'#{key}' if key in ['price', 'name', 'description'] else key
+            expr_val = f':{key}'
+            set_clauses.append(f'{expr_key} = {expr_val}')
+            
+            # Map the expression names and values
+            if expr_key.startswith('#'):
+                expression_attribute_names[expr_key] = key
+            expression_attribute_values[expr_val] = value
+        
+        # Join all SET clauses with comma
+        update_expression = 'SET ' + ', '.join(set_clauses)
+        
+        # Execute the update
+        response = self.table.update_item(
+            Key={'id': product_id},
+            UpdateExpression=update_expression,
+            ExpressionAttributeNames=expression_attribute_names if expression_attribute_names else None,
+            ExpressionAttributeValues=expression_attribute_values,
+            ReturnValues='ALL_NEW'  # Return the updated item
         )
+        
+        # Return the updated product
+        return response.get('Attributes')
 
+    def delete(self, product_id):
+        """
+        Delete a product by ID.
+        InMemoryStore uses dict.pop(), DynamoDB uses delete_item().
+        """
+        # Try to delete the item from DynamoDB
+        self.table.delete_item(Key={'id': product_id})
+        
+        # DynamoDB doesn't tell us if the item existed or not, so we return True
+        # (In InMemoryStore, dict.pop() returns None if key doesn't exist)
+        return True
 
-class FirestoreStore:
-    """
-    GCP Firestore adapter.
+    def check_stock(self, product_id, quantity):
+        """
+        Check if a product has enough stock.
+        Same logic as InMemoryStore, but gets data from DynamoDB.
+        """
+        # Get the product from DynamoDB
+        product = self.get_by_id(product_id)
+        
+        # If product doesn't exist, return False
+        if not product:
+            return False
+        
+        # Return True if stock is >= requested quantity
+        return product.get('stock', 0) >= quantity
 
-    To use: set STORE_BACKEND=firestore and FIRESTORE_COLLECTION=<collection-name>
-
-    Students: implement each method using google-cloud-firestore.
-    Requires GCP Workload Identity for credentials.
-    """
-
-    def __init__(self):
-        raise NotImplementedError(
-            "Firestore store not implemented yet. "
-            "See the assignment brief Section 3.3 for guidance."
+    def decrement_stock(self, product_id, quantity):
+        """
+        Reduce stock after an order.
+        InMemoryStore modifies the dict, DynamoDB uses atomic update_item() with ADD.
+        """
+        # First check if product exists and has enough stock
+        if not self.check_stock(product_id, quantity):
+            return False
+        
+        # Use atomic operation to reduce stock
+        # ADD operator in DynamoDB increments a number (use negative value to decrement)
+        self.table.update_item(
+            Key={'id': product_id},
+            UpdateExpression='ADD stock :dec',  # ADD decrements if you use negative
+            ExpressionAttributeValues={':dec': -quantity}  # Negative number = decrement
         )
-
-
-class CosmosDBStore:
-    """
-    Azure Cosmos DB adapter.
-
-    To use: set STORE_BACKEND=cosmosdb and COSMOSDB_ENDPOINT / COSMOSDB_KEY
-
-    Students: implement each method using azure-cosmos.
-    Requires Azure Workload Identity for credentials.
-    """
-
-    def __init__(self):
-        raise NotImplementedError(
-            "Cosmos DB store not implemented yet. "
-            "See the assignment brief Section 3.3 for guidance."
-        )
-
-
-def create_store():
-    backend = os.environ.get("STORE_BACKEND", "memory").lower()
-    if backend == "dynamodb":
-        return DynamoDBStore()
-    elif backend == "firestore":
-        return FirestoreStore()
-    elif backend == "cosmosdb":
-        return CosmosDBStore()
-    else:
-        logger.info("Using in-memory product store (set STORE_BACKEND to use cloud DB)")
-        return InMemoryStore()
-
-
-store = create_store()
-
+        
+        # Return True to indicate success
+        return True
 # ---------------------------------------------------------------------------
 # Routes
 # ---------------------------------------------------------------------------

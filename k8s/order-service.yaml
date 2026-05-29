@@ -24,7 +24,7 @@ spec:
       # serviceAccountName: order-service-sa
       containers:
       - name: order-service
-        image: <YOUR-REGISTRY>/order-service:latest
+        image: 834340105635.dkr.ecr.us-east-1.amazonaws.com/cloudmart-order:latest
         ports:
         - containerPort: 8002
         env:
