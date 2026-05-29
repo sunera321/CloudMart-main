@@ -1,0 +1,126 @@
+name: Push CloudMart Images to ECR
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "services/**"
+      - ".github/workflows/push-ecr.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION }}
+  IMAGE_TAG: ${{ github.sha }}
+
+jobs:
+  publish:
+    name: Build and push ${{ matrix.service_name }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service_name: frontend
+            service_path: services/frontend
+            ecr_repository: cloudmart-frontend
+          - service_name: product-service
+            service_path: services/product-service
+            ecr_repository: cloudmart-product
+          - service_name: order-service
+            service_path: services/order-service
+            ecr_repository: cloudmart-order
+          - service_name: user-service
+            service_path: services/user-service
+            ecr_repository: cloudmart-user
+          - service_name: notification-service
+            service_path: services/notification-service
+            ecr_repository: cloudmart-notification
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate ECR publish configuration
+        shell: bash
+        env:
+          AWS_ROLE_TO_ASSUME: ${{ secrets.AWS_ROLE_TO_ASSUME }}
+        run: |
+          set -euo pipefail
+
+          missing=0
+
+          if [ -z "${AWS_REGION:-}" ]; then
+            echo "::error::AWS_REGION repository variable is required."
+            missing=1
+          fi
+
+          if [ -z "${AWS_ROLE_TO_ASSUME:-}" ]; then
+            echo "::error::AWS_ROLE_TO_ASSUME repository secret is required."
+            missing=1
+          fi
+
+          exit "$missing"
+
+      - name: Run Python syntax check
+        if: matrix.service_name == 'product-service' || matrix.service_name == 'user-service'
+        shell: bash
+        run: python3 -m py_compile "${{ matrix.service_path }}/app.py"
+
+      - name: Run Node.js syntax check
+        if: matrix.service_name == 'order-service' || matrix.service_name == 'notification-service'
+        shell: bash
+        run: node --check "${{ matrix.service_path }}/src/index.js"
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_TO_ASSUME }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Ensure ECR repository exists
+        shell: bash
+        env:
+          ECR_REPOSITORY: ${{ matrix.ecr_repository }}
+        run: |
+          set -euo pipefail
+
+          if aws ecr describe-repositories --repository-names "$ECR_REPOSITORY" >/dev/null 2>&1; then
+            echo "ECR repository exists: $ECR_REPOSITORY"
+          else
+            aws ecr create-repository \
+              --repository-name "$ECR_REPOSITORY" \
+              --image-scanning-configuration scanOnPush=true \
+              >/dev/null
+            echo "Created ECR repository: $ECR_REPOSITORY"
+          fi
+
+      - name: Build and push image
+        id: build-image
+        shell: bash
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REPOSITORY: ${{ matrix.ecr_repository }}
+          SERVICE_PATH: ${{ matrix.service_path }}
+          IMAGE_TAG: ${{ env.IMAGE_TAG }}
+        run: |
+          set -euo pipefail
+
+          image="$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+          latest_image="$ECR_REGISTRY/$ECR_REPOSITORY:latest"
+
+          docker build --pull --tag "$image" --tag "$latest_image" "$SERVICE_PATH"
+          docker push "$image"
+          docker push "$latest_image"
+
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "latest_image=$latest_image" >> "$GITHUB_OUTPUT"
