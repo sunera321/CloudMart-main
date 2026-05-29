@@ -4,4 +4,4 @@ gunicorn==22.0.0
 # boto3==1.34.0              # AWS DynamoDB
 # google-cloud-firestore==2.16.0  # GCP Firestore
 # azure-cosmos==4.7.0        # Azure Cosmos DB
-# boto3>=1.28.0
+boto3>=1.28.0
