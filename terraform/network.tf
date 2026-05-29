@@ -26,7 +26,9 @@ resource "aws_subnet" "public_1" {
   availability_zone       = "us-east-1a"
 
   tags = {
-    Name = "CloudMart-Public-Subnet-1"
+    Name                                      = "CloudMart-Public-Subnet-1"
+    "kubernetes.io/cluster/cloudmart-cluster" = "shared"
+    "kubernetes.io/role/elb"                  = "1"
   }
 }
 
@@ -38,7 +40,9 @@ resource "aws_subnet" "public_2" {
   availability_zone       = "us-east-1b"
 
   tags = {
-    Name = "CloudMart-Public-Subnet-2"
+    Name                                      = "CloudMart-Public-Subnet-2"
+    "kubernetes.io/cluster/cloudmart-cluster" = "shared"
+    "kubernetes.io/role/elb"                  = "1"
   }
 }
 
@@ -49,7 +53,9 @@ resource "aws_subnet" "private_1" {
   availability_zone = "us-east-1a"
 
   tags = {
-    Name = "CloudMart-Private-Subnet-1"
+    Name                                      = "CloudMart-Private-Subnet-1"
+    "kubernetes.io/cluster/cloudmart-cluster" = "shared"
+    "kubernetes.io/role/internal-elb"         = "1"
   }
 }
 
@@ -60,7 +66,9 @@ resource "aws_subnet" "private_2" {
   availability_zone = "us-east-1b"
 
   tags = {
-    Name = "CloudMart-Private-Subnet-2"
+    Name                                      = "CloudMart-Private-Subnet-2"
+    "kubernetes.io/cluster/cloudmart-cluster" = "shared"
+    "kubernetes.io/role/internal-elb"         = "1"
   }
 }
 
