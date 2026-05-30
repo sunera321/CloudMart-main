@@ -12,12 +12,13 @@ data:
 
   # Order Service
   PRODUCT_SERVICE_URL: "http://product-service:8001"
-  ORDER_QUEUE_BACKEND: "memory"     # Change to sqs|pubsub|servicebus
+  ORDER_QUEUE_BACKEND: "sqs"     # Change to sqs|pubsub|servicebus
 
   # Notification Service
   ORDER_SERVICE_URL: "http://order-service:8002"
-  NOTIFICATION_QUEUE_BACKEND: "memory"
-  NOTIFICATION_EMAIL_BACKEND: "console"
+  NOTIFICATION_QUEUE_BACKEND: "sqs"
+  NOTIFICATION_EMAIL_BACKEND: "ses"
+  FROM_EMAIL: "no-reply@cloudmart.example"
   NOTIFICATION_POLL_INTERVAL: "5000"
 
   # User Service
