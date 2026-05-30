@@ -50,13 +50,15 @@ kind: Service
 metadata:
   name: frontend
   namespace: cloudmart-prod
+  annotations:
+    service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing
 spec:
   selector:
     app: frontend
   ports:
   - port: 80
     targetPort: 80
-  type: ClusterIP
+  type: LoadBalancer
 ---
 # TODO: Add Ingress resource with your cloud provider's load balancer controller
 # Example for AWS ALB:

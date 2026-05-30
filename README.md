@@ -145,7 +145,7 @@ Your group needs to:
 4. **Deploy to Kubernetes** — Create Deployments, Services, Ingress, ConfigMaps, and Secrets.
 5. **Secure** — Add NetworkPolicy, workload identity, WAF, and threat detection.
 6. **Build CI/CD** — Automate test → build → scan → push → deploy.
-7. **Monitor** — Set up dashboards, logging, and alerts.
+7. **Monitor** — Set up dashboards, logging, and alerts. 
 8. **Optimise costs** — Tag resources, analyse spend, right-size instances.
 
 See the full assignment brief for detailed requirements.
