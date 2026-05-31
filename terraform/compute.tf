@@ -19,7 +19,7 @@ module "eks" {
       desired_size = 2
 
       instance_types = ["t3.medium"]
-      capacity_type  = "SPOT" # Spot instances are much cheaper for university projects!
+      capacity_type  = "SPOT" 
     }
   }
 
