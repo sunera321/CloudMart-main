@@ -11,6 +11,7 @@ Data Store:
 import os
 import uuid
 import logging
+from decimal import Decimal
 from datetime import datetime
 from flask import Flask, jsonify, request, abort
 
@@ -164,228 +165,154 @@ class InMemoryStore:
 # ---------------------------------------------------------------------------
 
 class DynamoDBStore:
-    """
-    AWS DynamoDB adapter.
+    """AWS DynamoDB adapter."""
 
-    To use: set STORE_BACKEND=dynamodb and DYNAMODB_TABLE=<table-name>
-
-    Students: implement each method using boto3.
-    Requires IRSA / workload identity for credentials.
-    """
+    @staticmethod
+    def _to_json_safe(value):
+        if isinstance(value, Decimal):
+            return int(value) if value == value.to_integral_value() else float(value)
+        if isinstance(value, list):
+            return [DynamoDBStore._to_json_safe(item) for item in value]
+        if isinstance(value, dict):
+            return {key: DynamoDBStore._to_json_safe(item) for key, item in value.items()}
+        return value
 
     def __init__(self):
-        # Import boto3 — AWS SDK for Python
-        # This connects to your AWS DynamoDB table
         import boto3
-        
-        # Create a DynamoDB resource — this gives us a connection to DynamoDB
-        # The region is read from AWS_REGION environment variable (or defaults to us-east-1)
-        dynamodb = boto3.resource('dynamodb', region_name=os.environ.get('AWS_REGION', 'us-east-1'))
-        
-        # Get the table reference from environment variable DYNAMODB_TABLE
-        # Your table name is: cloudmart-products-adb8ce79 (from Terraform)
-        table_name = os.environ['DYNAMODB_TABLE']
+
+        dynamodb = boto3.resource(
+            "dynamodb", region_name=os.environ.get("AWS_REGION", "us-east-1")
+        )
+        table_name = os.environ["DYNAMODB_TABLE"]
         self.table = dynamodb.Table(table_name)
-        
-        # On startup, seed the table with default products if it's empty
-        # This ensures the table has some products to show
         self._seed_products()
-        
+
     def _seed_products(self):
-        """
-        Add seed products to DynamoDB if the table is empty.
-        This is called once on startup.
-        """
-        # Check if table has any items — use get_item on first product
-        response = self.table.get_item(Key={'id': 'prod-001'})
-        
-        # If 'Item' key exists in response, the product already exists, so skip seeding
-        if 'Item' in response:
+        response = self.table.get_item(Key={"id": "prod-001"})
+        if "Item" in response:
             logger.info("Products already exist in DynamoDB, skipping seed")
             return
-        
-        # If table is empty, add all seed products one by one
+
         logger.info("Seeding DynamoDB with initial products")
         for product in SEED_PRODUCTS:
-            # Put item — this writes the product to the table
-            # Each product has an 'id' field which is the primary key
-            self.table.put_item(Item=product)
+            item = dict(product)
+            item["price"] = Decimal(str(item["price"]))
+            self.table.put_item(Item=item)
 
     def get_all(self, category=None, search=None):
-        """
-        Get all products, optionally filtered by category or search term.
-        InMemoryStore uses dictionary.values(), but DynamoDB requires a table scan.
-        """
-        # Scan the entire table — returns all items
-        # This is less efficient than a query (which uses indexes), but works for small tables
         response = self.table.scan()
-        
-        # Extract the 'Items' list from the response
-        # response['Items'] contains all products from the table
-        results = response.get('Items', [])
-        
-        # Filter by category if provided
-        # Same logic as InMemoryStore: loop through products and keep only matching ones
+        results = [self._to_json_safe(item) for item in response.get("Items", [])]
+
         if category:
-            results = [p for p in results if p.get('category') == category]
-        
-        # Filter by search term if provided
-        # Check if search query (lowercased) appears in product name or description
+            results = [p for p in results if p.get("category") == category]
+
         if search:
             q = search.lower()
             results = [
                 p
                 for p in results
-                if q in p.get('name', '').lower() or q in p.get('description', '').lower()
+                if q in p.get("name", "").lower() or q in p.get("description", "").lower()
             ]
-        
-        # Return the filtered list
+
         return results
 
     def get_by_id(self, product_id):
-        """
-        Get a single product by ID.
-        InMemoryStore uses dictionary.get(), DynamoDB uses get_item().
-        """
-        # Get item from DynamoDB using the product ID as the primary key
-        # Key parameter is always {'id': product_id} because 'id' is your partition key
-        response = self.table.get_item(Key={'id': product_id})
-        
-        # The 'Item' key in response contains the product if it exists, or it's missing if not found
-        # Return the product or None
-        return response.get('Item')
+        response = self.table.get_item(Key={"id": product_id})
+        item = response.get("Item")
+        return self._to_json_safe(item) if item else None
 
     def create(self, data):
-        """
-        Create a new product.
-        InMemoryStore adds to dictionary, DynamoDB uses put_item().
-        """
-        # Generate a unique product ID, same as InMemoryStore
         product_id = f"prod-{uuid.uuid4().hex[:6]}"
-        
-        # Build the product object with the same fields as InMemoryStore
         product = {
-            'id': product_id,
-            'name': data['name'],
-            'description': data.get('description', ''),
-            'price': float(data['price']),
-            'category': data.get('category', 'general'),
-            'stock': int(data.get('stock', 0)),
-            'imageUrl': data.get('imageUrl', ''),
-            'createdAt': datetime.utcnow().isoformat() + 'Z',
+            "id": product_id,
+            "name": data["name"],
+            "description": data.get("description", ""),
+            "price": Decimal(str(data["price"])),
+            "category": data.get("category", "general"),
+            "stock": int(data.get("stock", 0)),
+            "imageUrl": data.get("imageUrl", ""),
+            "createdAt": datetime.utcnow().isoformat() + "Z",
         }
-        
-        # Write the product to DynamoDB
-        # put_item writes a new item or overwrites an existing one
         self.table.put_item(Item=product)
-        
-        # Return the created product (same as InMemoryStore)
-        return product
+        return self._to_json_safe(product)
 
     def update(self, product_id, data):
-        """
-        Update an existing product.
-        InMemoryStore modifies the dictionary, DynamoDB uses update_item().
-        """
-        # Build the update expression — tells DynamoDB which fields to change
-        # For example: SET #n = :n, #p = :p, updatedAt = :ua
-        # The # prefix is used for attribute names (to avoid conflicts with reserved words)
-        # The : prefix is used for values
-        
-        # First, check if the product exists
         product = self.get_by_id(product_id)
         if product is None:
-            # Product not found, return None
             return None
-        
-        # Update only the fields that were provided in the request
-        # Build a dict of {field_name: new_value} for fields that changed
+
         update_fields = {}
-        for key in ['name', 'description', 'price', 'category', 'stock', 'imageUrl']:
+        for key in ["name", "description", "price", "category", "stock", "imageUrl"]:
             if key in data:
-                update_fields[key] = data[key]
-        
-        # Add the updatedAt timestamp
-        update_fields['updatedAt'] = datetime.utcnow().isoformat() + 'Z'
-        
-        # Build the SET clause for the update expression
-        # Example: SET #n = :n, #p = :p, updatedAt = :ua
+                if key == "price":
+                    update_fields[key] = Decimal(str(data[key]))
+                elif key == "stock":
+                    update_fields[key] = int(data[key])
+                else:
+                    update_fields[key] = data[key]
+
+        update_fields["updatedAt"] = datetime.utcnow().isoformat() + "Z"
+
         set_clauses = []
         expression_attribute_names = {}
         expression_attribute_values = {}
-        
+
         for key, value in update_fields.items():
-            # For reserved words like 'price', use attribute names (#)
-            expr_key = f'#{key}' if key in ['price', 'name', 'description'] else key
-            expr_val = f':{key}'
-            set_clauses.append(f'{expr_key} = {expr_val}')
-            
-            # Map the expression names and values
-            if expr_key.startswith('#'):
+            expr_key = f"#{key}" if key in ["price", "name", "description"] else key
+            expr_val = f":{key}"
+            set_clauses.append(f"{expr_key} = {expr_val}")
+
+            if expr_key.startswith("#"):
                 expression_attribute_names[expr_key] = key
             expression_attribute_values[expr_val] = value
-        
-        # Join all SET clauses with comma
-        update_expression = 'SET ' + ', '.join(set_clauses)
-        
-        # Execute the update
+
+        update_expression = "SET " + ", ".join(set_clauses)
+
         response = self.table.update_item(
-            Key={'id': product_id},
+            Key={"id": product_id},
             UpdateExpression=update_expression,
             ExpressionAttributeNames=expression_attribute_names if expression_attribute_names else None,
             ExpressionAttributeValues=expression_attribute_values,
-            ReturnValues='ALL_NEW'  # Return the updated item
+            ReturnValues="ALL_NEW",
         )
-        
-        # Return the updated product
-        return response.get('Attributes')
+
+        return self._to_json_safe(response.get("Attributes"))
 
     def delete(self, product_id):
-        """
-        Delete a product by ID.
-        InMemoryStore uses dict.pop(), DynamoDB uses delete_item().
-        """
-        # Try to delete the item from DynamoDB
-        self.table.delete_item(Key={'id': product_id})
-        
-        # DynamoDB doesn't tell us if the item existed or not, so we return True
-        # (In InMemoryStore, dict.pop() returns None if key doesn't exist)
+        self.table.delete_item(Key={"id": product_id})
         return True
 
     def check_stock(self, product_id, quantity):
-        """
-        Check if a product has enough stock.
-        Same logic as InMemoryStore, but gets data from DynamoDB.
-        """
-        # Get the product from DynamoDB
         product = self.get_by_id(product_id)
-        
-        # If product doesn't exist, return False
         if not product:
             return False
-        
-        # Return True if stock is >= requested quantity
-        return product.get('stock', 0) >= quantity
+        return product.get("stock", 0) >= quantity
 
     def decrement_stock(self, product_id, quantity):
-        """
-        Reduce stock after an order.
-        InMemoryStore modifies the dict, DynamoDB uses atomic update_item() with ADD.
-        """
-        # First check if product exists and has enough stock
         if not self.check_stock(product_id, quantity):
             return False
-        
-        # Use atomic operation to reduce stock
-        # ADD operator in DynamoDB increments a number (use negative value to decrement)
+
         self.table.update_item(
-            Key={'id': product_id},
-            UpdateExpression='ADD stock :dec',  # ADD decrements if you use negative
-            ExpressionAttributeValues={':dec': -quantity}  # Negative number = decrement
+            Key={"id": product_id},
+            UpdateExpression="ADD stock :dec",
+            ExpressionAttributeValues={":dec": -quantity},
         )
-        
-        # Return True to indicate success
         return True
+
+
+def create_store():
+    backend = os.environ.get("STORE_BACKEND", "memory").lower()
+    logger.info("Initializing store backend: %s", backend)
+
+    if backend == "dynamodb":
+        return DynamoDBStore()
+
+    logger.warning("Unknown STORE_BACKEND '%s', falling back to in-memory store", backend)
+    return InMemoryStore()
+
+
+store = create_store()
+
 # ---------------------------------------------------------------------------
 # Routes
 # ---------------------------------------------------------------------------
