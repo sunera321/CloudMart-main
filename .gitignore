@@ -1,8 +1,12 @@
 # Terraform
 .terraform/
-*.tfstate
-*.tfstate.*
+
 .terraform.lock.hcl
+aidocs
+__pycache__/
+secrets.md
+argocd/secrets/repository-secret.yml
+
 
 # Node.js
 node_modules/

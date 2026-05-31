@@ -1,0 +1,23 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cloudmart
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: cloudmart
+    app.kubernetes.io/part-of: cloudmart
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/sunera321/CloudMart-main.git
+    targetRevision: main
+    path: k8s
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cloudmart-prod
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
