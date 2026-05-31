@@ -40,6 +40,21 @@ spec:
             configMapKeyRef:
               name: cloudmart-config
               key: ORDER_QUEUE_BACKEND
+                - name: AWS_REGION
+          valueFrom:
+            configMapKeyRef:
+              name: cloudmart-config
+              key: AWS_REGION
+        - name: SQS_QUEUE_URL
+          valueFrom:
+            configMapKeyRef:
+              name: cloudmart-config
+              key: SQS_QUEUE_URL
+        - name: FROM_EMAIL
+          valueFrom:
+            configMapKeyRef:
+              name: cloudmart-config
+              key: FROM_EMAIL
         resources:
           requests:
             cpu: 100m
