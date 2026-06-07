@@ -45,7 +45,7 @@ spec:
             configMapKeyRef:
               name: cloudmart-config
               key: NOTIFICATION_POLL_INTERVAL
-                - name: AWS_REGION
+        - name: AWS_REGION
           valueFrom:
             configMapKeyRef:
               name: cloudmart-config
@@ -60,6 +60,11 @@ spec:
             configMapKeyRef:
               name: cloudmart-config
               key: FROM_EMAIL
+        - name: TEST_RECIPIENT_EMAIL
+          valueFrom:
+            configMapKeyRef:
+              name: cloudmart-config
+              key: TEST_RECIPIENT_EMAIL
         resources:
           requests:
             cpu: 50m

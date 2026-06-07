@@ -18,7 +18,8 @@ data:
   ORDER_SERVICE_URL: "http://order-service:8002"
   NOTIFICATION_QUEUE_BACKEND: "sqs"
   NOTIFICATION_EMAIL_BACKEND: "ses"
-  FROM_EMAIL: "no-reply@cloudmart.example"
+  FROM_EMAIL: "sunerakm880@gmail.com"
+  TEST_RECIPIENT_EMAIL: "sunerakm880@gmail.com"
   NOTIFICATION_POLL_INTERVAL: "5000"
 
   # User Service
