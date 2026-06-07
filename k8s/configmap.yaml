@@ -19,7 +19,7 @@ data:
   NOTIFICATION_QUEUE_BACKEND: "sqs"
   NOTIFICATION_EMAIL_BACKEND: "ses"
   FROM_EMAIL: "sunerakm880@gmail.com"
-  TEST_RECIPIENT_EMAIL: "sunerakm880@gmail.com"
+  TEST_RECIPIENT_EMAIL: "konara2021@gmail.com"
   NOTIFICATION_POLL_INTERVAL: "5000"
 
   # User Service
