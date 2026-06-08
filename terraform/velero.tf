@@ -61,7 +61,7 @@ resource "aws_iam_role" "velero" {
         Condition = {
           StringEquals = {
             # Must match: namespace:serviceaccount-name
-            "${local.oidc_provider}:sub" = "system:serviceaccount:velero:velero"
+            "${local.oidc_provider}:sub" = "system:serviceaccount:velero:velero-server"
             "${local.oidc_provider}:aud" = "sts.amazonaws.com"
           }
         }
@@ -120,6 +120,12 @@ resource "helm_release" "velero" {
   # bitnami/kubectl:1.30 tag does not exist; CRDs are handled by Helm natively
   set {
     name  = "upgradeCRDs"
+    value = "false"
+  }
+
+  # ---- FIX: We are using IRSA, so do not try to create or mount a credentials secret ----
+  set {
+    name  = "credentials.useSecret"
     value = "false"
   }
 
