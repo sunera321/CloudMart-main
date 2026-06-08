@@ -13,6 +13,10 @@ resource "aws_dynamodb_table" "products" {
     name = "id"
     type = "S"
   }
+  
+  point_in_time_recovery {
+    enabled = true
+  }
 
   tags = {
     Name        = "cloudmart-products"
