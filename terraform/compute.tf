@@ -19,7 +19,7 @@ module "eks" {
       desired_size = 2
 
       instance_types = ["t3.medium"]
-      capacity_type  = "SPOT" 
+      capacity_type  = "SPOT"
     }
   }
 

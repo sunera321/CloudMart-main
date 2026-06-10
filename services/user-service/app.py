@@ -18,6 +18,11 @@ from flask import Flask, jsonify, request, abort
 import bcrypt
 import jwt as pyjwt
 
+import boto3
+import json
+import psycopg2
+from psycopg2.extras import RealDictCursor
+
 # ---------------------------------------------------------------------------
 # App setup
 # ---------------------------------------------------------------------------
@@ -110,25 +115,101 @@ class InMemoryUserStore:
         return list(users_db.values())
 
 
-class PostgresUserStore:
-    """
-    PostgreSQL adapter — students implement this for the assignment.
-
-    Set DB_BACKEND=postgres and provide:
-      DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD
-    or
-      DATABASE_URL (connection string)
-
-    Use psycopg2 or SQLAlchemy. Credentials should come from
-    your cloud provider's secret management service via workload identity.
-    """
-
     def __init__(self):
-        raise NotImplementedError(
-            "PostgreSQL store not implemented yet. "
-            "See the assignment brief Section 3.1 for guidance."
-        )
+        secret_id = os.environ.get("SECRET_ID")
+        region_name = os.environ.get("AWS_REGION", "us-east-1")
+        
+        # 1. Fetch credentials from AWS Secrets Manager using IRSA identity
+        session = boto3.session.Session()
+        client = session.client(service_name='secretsmanager', region_name=region_name)
+        
+        try:
+            get_secret_value_response = client.get_secret_value(SecretId=secret_id)
+            secret = json.loads(get_secret_value_response['SecretString'])
+        except Exception as e:
+            logger.error(f"Failed to retrieve secret: {e}")
+            raise e
 
+        # 2. Establish connection to RDS
+        try:
+            self.conn = psycopg2.connect(
+                host=secret['host'],
+                port=secret['port'],
+                dbname=secret['dbname'],
+                user=secret['username'],
+                password=secret['password']
+            )
+            self.conn.autocommit = True
+            self._init_db()
+            logger.info("Successfully connected to RDS PostgreSQL!")
+        except Exception as e:
+            logger.error(f"Failed to connect to DB: {e}")
+            raise e
+
+    def _init_db(self):
+        with self.conn.cursor() as cur:
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS users (
+                    id VARCHAR(255) PRIMARY KEY,
+                    email VARCHAR(255) UNIQUE NOT NULL,
+                    name VARCHAR(255) NOT NULL,
+                    password_hash VARCHAR(255) NOT NULL,
+                    role VARCHAR(50) DEFAULT 'customer',
+                    address TEXT,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+            """)
+
+    def find_by_email(self, email):
+        with self.conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute("SELECT * FROM users WHERE email = %s", (email,))
+            row = cur.fetchone()
+            if row:
+                row['passwordHash'] = row.pop('password_hash')
+                row['createdAt'] = row.pop('created_at').isoformat() + "Z"
+            return row
+
+    def find_by_id(self, user_id):
+        with self.conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute("SELECT * FROM users WHERE id = %s", (user_id,))
+            row = cur.fetchone()
+            if row:
+                row['passwordHash'] = row.pop('password_hash')
+                row['createdAt'] = row.pop('created_at').isoformat() + "Z"
+            return row
+
+    def create(self, user_data):
+        with self.conn.cursor() as cur:
+            cur.execute("""
+                INSERT INTO users (id, email, name, password_hash, role, address)
+                VALUES (%s, %s, %s, %s, %s, %s)
+            """, (user_data['id'], user_data['email'], user_data['name'], 
+                  user_data['passwordHash'], user_data['role'], user_data['address']))
+        return user_data
+
+    def update(self, user_id, data):
+        # Allow updating specific fields
+        updates = []
+        values = []
+        for key in ["name", "address", "email"]:
+            if key in data:
+                # Map camelCase to snake_case if necessary, here we assume direct match
+                updates.append(f"{key} = %s")
+                values.append(data[key])
+        
+        if not updates:
+            return self.find_by_id(user_id)
+            
+        updates.append("updated_at = CURRENT_TIMESTAMP")
+        values.append(user_id)
+        
+        query = f"UPDATE users SET {', '.join(updates)} WHERE id = %s"
+        
+        with self.conn.cursor() as cur:
+            cur.execute(query, tuple(values))
+            
+        return self.find_by_id(user_id)
 
 def create_user_store():
     backend = os.environ.get("DB_BACKEND", "memory").lower()

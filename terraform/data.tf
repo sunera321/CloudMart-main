@@ -5,15 +5,15 @@ resource "random_id" "suffix" {
 
 # DynamoDB Table for the product-service (NoSQL)
 resource "aws_dynamodb_table" "products" {
-  name           = "cloudmart-products-${random_id.suffix.hex}"
-  billing_mode   = "PAY_PER_REQUEST" 
-  hash_key       = "id"
+  name         = "cloudmart-products-${random_id.suffix.hex}"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "id"
 
   attribute {
     name = "id"
     type = "S"
   }
-  
+
   point_in_time_recovery {
     enabled = true
   }

@@ -16,7 +16,7 @@ resource "helm_release" "prometheus" {
   name       = "prometheus"
   repository = "https://prometheus-community.github.io/helm-charts"
   chart      = "kube-prometheus-stack"
-  version    = "58.2.2" 
+  version    = "58.2.2"
   namespace  = kubernetes_namespace.prometheus.metadata[0].name
 
   wait    = true
