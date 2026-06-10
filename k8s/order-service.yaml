@@ -40,7 +40,7 @@ spec:
             configMapKeyRef:
               name: cloudmart-config
               key: ORDER_QUEUE_BACKEND
-                - name: AWS_REGION
+        - name: AWS_REGION
           valueFrom:
             configMapKeyRef:
               name: cloudmart-config
