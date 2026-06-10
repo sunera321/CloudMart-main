@@ -5,3 +5,4 @@ PyJWT==2.8.0
 # Uncomment for PostgreSQL backend:
 psycopg2-binary==2.9.9
 SQLAlchemy==2.0.30
+boto3==1.34.100
