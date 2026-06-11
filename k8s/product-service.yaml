@@ -5,7 +5,6 @@ metadata:
   namespace: cloudmart-prod
   annotations:
     eks.amazonaws.com/role-arn: arn:aws:iam::834340105635:role/product-service-irsa-role
----
 apiVersion: apps/v1
 kind: Deployment
 metadata:

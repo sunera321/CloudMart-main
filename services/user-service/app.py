@@ -44,42 +44,6 @@ logger = logging.getLogger("user-service")
 
 users_db = {}
 
-# Seed data — password for all seed users is "password123"
-_hashed_pw = bcrypt.hashpw(b"password123", bcrypt.gensalt()).decode("utf-8")
-
-SEED_USERS = [
-    {
-        "id": "user-001",
-        "email": "alice@cloudmart.example",
-        "name": "Alice Fernando",
-        "passwordHash": _hashed_pw,
-        "role": "customer",
-        "address": "42 Galle Road, Colombo 03, Sri Lanka",
-        "createdAt": "2025-01-10T08:00:00Z",
-    },
-    {
-        "id": "user-002",
-        "email": "bob@cloudmart.example",
-        "name": "Bob Perera",
-        "passwordHash": _hashed_pw,
-        "role": "customer",
-        "address": "15 Kandy Road, Peradeniya, Sri Lanka",
-        "createdAt": "2025-01-12T10:00:00Z",
-    },
-    {
-        "id": "user-admin",
-        "email": "admin@cloudmart.example",
-        "name": "CloudMart Admin",
-        "passwordHash": _hashed_pw,
-        "role": "admin",
-        "address": "",
-        "createdAt": "2025-01-01T00:00:00Z",
-    },
-]
-
-for u in SEED_USERS:
-    users_db[u["id"]] = dict(u)
-
 # ---------------------------------------------------------------------------
 # Database abstraction (students implement for cloud DB)
 # ---------------------------------------------------------------------------
