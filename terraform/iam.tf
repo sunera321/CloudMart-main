@@ -12,7 +12,7 @@ resource "aws_iam_role" "user_service_role" {
         Action = "sts:AssumeRoleWithWebIdentity"
         Condition = {
           StringEquals = {
-            "${local.oidc_provider}:sub" = "system:serviceaccount:default:user-service-sa"
+            "${local.oidc_provider}:sub" = "system:serviceaccount:cloudmart-prod:user-service-sa"
             "${local.oidc_provider}:aud" = "sts.amazonaws.com"
           }
         }

@@ -42,8 +42,7 @@ spec:
         - name: AWS_REGION
           value: "us-east-1"
         - name: SECRET_ID
-          # You will need to replace 'xxxxxx' with the random 6 characters AWS appends to the Secret ARN after terraform apply
-          value: "arn:aws:secretsmanager:us-east-1:834340105635:secret:cloudmart/user-service/db-credentials-xxxxxx"
+          value: "arn:aws:secretsmanager:us-east-1:834340105635:secret:cloudmart/user-service/db-credentials-adb8ce79-IKnlBA"
         - name: JWT_SECRET
           valueFrom:
             secretKeyRef:
