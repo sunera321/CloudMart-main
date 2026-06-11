@@ -115,6 +115,7 @@ class InMemoryUserStore:
         return list(users_db.values())
 
 
+class PostgresUserStore:
     def __init__(self):
         secret_id = os.environ.get("SECRET_ID")
         region_name = os.environ.get("AWS_REGION", "us-east-1")
