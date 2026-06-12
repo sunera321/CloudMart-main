@@ -2,8 +2,8 @@ module "eks" {
   source  = "terraform-aws-modules/eks/aws"
   version = "~> 20.0"
 
-  cluster_name    = "cloudmart-cluster"
-  cluster_version = "1.30"
+  cluster_name    = var.cluster_name
+  cluster_version = var.cluster_version
 
   cluster_endpoint_public_access = true
 
@@ -28,7 +28,7 @@ module "eks" {
 
   access_entries = {
     cluster_creator = {
-      principal_arn = "arn:aws:iam::834340105635:user/terraform-admin"
+      principal_arn = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:user/terraform-admin"
 
       policy_associations = {
         admin = {
@@ -41,7 +41,7 @@ module "eks" {
     }
 
     chamika_admin = {
-      principal_arn = "arn:aws:iam::834340105635:user/Chamika"
+      principal_arn = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:user/Chamika"
 
       policy_associations = {
         admin = {
@@ -55,11 +55,11 @@ module "eks" {
   }
 
   kms_key_administrators = [
-    "arn:aws:iam::834340105635:user/Chamika",
+    "arn:aws:iam::${data.aws_caller_identity.current.account_id}:user/Chamika",
   ]
 
   tags = {
-    Environment = "dev"
+    Environment = var.environment
     Terraform   = "true"
   }
 }

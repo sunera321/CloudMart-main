@@ -1,11 +1,12 @@
 # Create the VPC
 resource "aws_vpc" "main" {
-  cidr_block           = "10.0.0.0/16"
+  cidr_block           = var.vpc_cidr
   enable_dns_support   = true
   enable_dns_hostnames = true
 
   tags = {
-    Name = "CloudMart-VPC"
+    Name        = "CloudMart-VPC"
+    Environment = var.environment
   }
 }
 
@@ -14,20 +15,22 @@ resource "aws_internet_gateway" "igw" {
   vpc_id = aws_vpc.main.id
 
   tags = {
-    Name = "CloudMart-IGW"
+    Name        = "CloudMart-IGW"
+    Environment = var.environment
   }
 }
 
 # Create Public Subnet 1
 resource "aws_subnet" "public_1" {
   vpc_id                  = aws_vpc.main.id
-  cidr_block              = "10.0.1.0/24"
+  cidr_block              = cidrsubnet(var.vpc_cidr, 8, 1) # 10.0.1.0/24
   map_public_ip_on_launch = true
-  availability_zone       = "us-east-1a"
+  availability_zone       = "${var.aws_region}a"
 
   tags = {
     Name                                      = "CloudMart-Public-Subnet-1"
-    "kubernetes.io/cluster/cloudmart-cluster" = "shared"
+    Environment                               = var.environment
+    "kubernetes.io/cluster/${var.cluster_name}" = "shared"
     "kubernetes.io/role/elb"                  = "1"
   }
 }
@@ -35,13 +38,14 @@ resource "aws_subnet" "public_1" {
 # Create Public Subnet 2
 resource "aws_subnet" "public_2" {
   vpc_id                  = aws_vpc.main.id
-  cidr_block              = "10.0.2.0/24"
+  cidr_block              = cidrsubnet(var.vpc_cidr, 8, 2) # 10.0.2.0/24
   map_public_ip_on_launch = true
-  availability_zone       = "us-east-1b"
+  availability_zone       = "${var.aws_region}b"
 
   tags = {
     Name                                      = "CloudMart-Public-Subnet-2"
-    "kubernetes.io/cluster/cloudmart-cluster" = "shared"
+    Environment                               = var.environment
+    "kubernetes.io/cluster/${var.cluster_name}" = "shared"
     "kubernetes.io/role/elb"                  = "1"
   }
 }
@@ -49,12 +53,13 @@ resource "aws_subnet" "public_2" {
 # Create Private Subnet 1
 resource "aws_subnet" "private_1" {
   vpc_id            = aws_vpc.main.id
-  cidr_block        = "10.0.3.0/24"
-  availability_zone = "us-east-1a"
+  cidr_block        = cidrsubnet(var.vpc_cidr, 8, 3) # 10.0.3.0/24
+  availability_zone = "${var.aws_region}a"
 
   tags = {
     Name                                      = "CloudMart-Private-Subnet-1"
-    "kubernetes.io/cluster/cloudmart-cluster" = "shared"
+    Environment                               = var.environment
+    "kubernetes.io/cluster/${var.cluster_name}" = "shared"
     "kubernetes.io/role/internal-elb"         = "1"
   }
 }
@@ -62,12 +67,13 @@ resource "aws_subnet" "private_1" {
 # Create Private Subnet 2
 resource "aws_subnet" "private_2" {
   vpc_id            = aws_vpc.main.id
-  cidr_block        = "10.0.4.0/24"
-  availability_zone = "us-east-1b"
+  cidr_block        = cidrsubnet(var.vpc_cidr, 8, 4) # 10.0.4.0/24
+  availability_zone = "${var.aws_region}b"
 
   tags = {
     Name                                      = "CloudMart-Private-Subnet-2"
-    "kubernetes.io/cluster/cloudmart-cluster" = "shared"
+    Environment                               = var.environment
+    "kubernetes.io/cluster/${var.cluster_name}" = "shared"
     "kubernetes.io/role/internal-elb"         = "1"
   }
 }
@@ -82,7 +88,8 @@ resource "aws_route_table" "public" {
   }
 
   tags = {
-    Name = "CloudMart-Public-RT"
+    Name        = "CloudMart-Public-RT"
+    Environment = var.environment
   }
 }
 
@@ -103,7 +110,8 @@ resource "aws_route_table" "private" {
   vpc_id = aws_vpc.main.id
 
   tags = {
-    Name = "CloudMart-Private-RT"
+    Name        = "CloudMart-Private-RT"
+    Environment = var.environment
   }
 }
 
@@ -130,7 +138,8 @@ resource "aws_nat_gateway" "main" {
   subnet_id     = aws_subnet.public_1.id
 
   tags = {
-    Name = "CloudMart-NAT"
+    Name        = "CloudMart-NAT"
+    Environment = var.environment
   }
 }
 

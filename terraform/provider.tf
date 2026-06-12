@@ -19,7 +19,7 @@ terraform {
 # Configure the AWS Provider
 provider "aws" {
   # Set the default region where AWS resources will be created
-  region = "us-east-1"
+  region = var.aws_region
 }
 
 # Configure the Kubernetes provider to connect to the EKS cluster
@@ -30,7 +30,7 @@ provider "kubernetes" {
   exec {
     api_version = "client.authentication.k8s.io/v1beta1"
     command     = "aws"
-    args        = ["eks", "get-token", "--region", "us-east-1", "--cluster-name", module.eks.cluster_name]
+    args        = ["eks", "get-token", "--region", var.aws_region, "--cluster-name", module.eks.cluster_name]
   }
 }
 
@@ -43,7 +43,7 @@ provider "helm" {
     exec {
       api_version = "client.authentication.k8s.io/v1beta1"
       command     = "aws"
-      args        = ["eks", "get-token", "--region", "us-east-1", "--cluster-name", module.eks.cluster_name]
+      args        = ["eks", "get-token", "--region", var.aws_region, "--cluster-name", module.eks.cluster_name]
     }
   }
 }
