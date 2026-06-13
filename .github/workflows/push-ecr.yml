@@ -159,7 +159,12 @@ jobs:
           if [ "${{ github.ref }}" == "refs/heads/main" ] || [ "${{ github.ref }}" == "refs/heads/dev" ]; then
             git config --global user.name "github-actions[bot]"
             git config --global user.email "github-actions[bot]@users.noreply.github.com"
+            git pull origin ${{ github.ref_name }} --rebase
             git add k8s/overlays/
             git diff --quiet && git diff --staged --quiet || git commit -m "chore(gitops): update image tag for ${{ matrix.service_name }} to ${{ env.IMAGE_TAG }}"
-            git push origin HEAD:${{ github.ref }}
+            
+            # Retry mechanism for pushing changes to handle race conditions
+            for i in {1..5}; do
+              git pull origin ${{ github.ref_name }} --rebase && git push origin HEAD:${{ github.ref }} && break || sleep 10
+            done
           fi
