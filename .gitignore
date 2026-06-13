@@ -20,3 +20,6 @@ aidocs/
 
 # Local k8s secrets (do not commit)
 k8s/secret.yaml
+
+#python virtual environment
+venv/
