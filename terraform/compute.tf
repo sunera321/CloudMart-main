@@ -23,36 +23,7 @@ module "eks" {
     }
   }
 
-  # Keep the original Terraform admin and add Chamika as an explicit EKS admin.
-  enable_cluster_creator_admin_permissions = false
-
-  access_entries = {
-    cluster_creator = {
-      principal_arn = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:user/terraform-admin"
-
-      policy_associations = {
-        admin = {
-          policy_arn = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
-          access_scope = {
-            type = "cluster"
-          }
-        }
-      }
-    }
-
-    chamika_admin = {
-      principal_arn = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:user/Chamika"
-
-      policy_associations = {
-        admin = {
-          policy_arn = "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy"
-          access_scope = {
-            type = "cluster"
-          }
-        }
-      }
-    }
-  }
+  enable_cluster_creator_admin_permissions = true
 
   kms_key_administrators = [
     "arn:aws:iam::${data.aws_caller_identity.current.account_id}:user/Chamika",

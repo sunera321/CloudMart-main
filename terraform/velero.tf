@@ -5,28 +5,21 @@
 # ---------------------------------------------------------------
 data "aws_caller_identity" "current" {}
 
-# Pulls your EKS cluster info to get the OIDC issuer URL
-data "aws_eks_cluster" "cluster" {
-  name = module.eks.cluster_name
-}
-
 locals {
-  # Strip "https://" from the OIDC issuer URL
-  oidc_provider = trimprefix(
-    data.aws_eks_cluster.cluster.identity[0].oidc[0].issuer,
-    "https://"
-  )
+  oidc_provider = module.eks.oidc_provider
 }
 
 # ---------------------------------------------------------------
 # 1. S3 Bucket for Velero Backups
+
 # ---------------------------------------------------------------
 resource "random_id" "velero_bucket_suffix" {
   byte_length = 4
 }
 
 resource "aws_s3_bucket" "velero_backups" {
-  bucket = "cloudmart-velero-backups-${random_id.velero_bucket_suffix.hex}"
+  bucket        = "cloudmart-velero-backups-${random_id.velero_bucket_suffix.hex}"
+  force_destroy = true
 
   tags = {
     Name        = "cloudmart-velero-backups"

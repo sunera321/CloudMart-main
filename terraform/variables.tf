@@ -10,6 +10,12 @@ variable "environment" {
   default     = "dev"
 }
 
+variable "environments" {
+  description = "The target environments for application deployments"
+  type        = list(string)
+  default     = ["staging", "prod"]
+}
+
 variable "cluster_name" {
   description = "The name of the EKS cluster"
   type        = string
@@ -38,5 +44,5 @@ variable "db_password" {
   description = "The master password for the RDS instance"
   type        = string
   sensitive   = true
-  default     = "TempPassword123!" # Change this in production or inject via secrets
+  default     = "TempPassword123!"
 }

@@ -1,20 +1,21 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
-  name: cloudmart
+  name: cloudmart-staging
   namespace: argocd
   labels:
     app.kubernetes.io/name: cloudmart
     app.kubernetes.io/part-of: cloudmart
+    environment: staging
 spec:
   project: default
   source:
     repoURL: https://github.com/sunera321/CloudMart-main.git
-    targetRevision: main
-    path: k8s
+    targetRevision: dev
+    path: k8s/overlays/staging
   destination:
     server: https://kubernetes.default.svc
-    namespace: cloudmart-prod
+    namespace: cloudmart-staging
   syncPolicy:
     automated:
       prune: true
