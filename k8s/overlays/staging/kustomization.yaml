@@ -48,6 +48,9 @@ patches:
     kind: ConfigMap
     name: cloudmart-config
 images:
+- name: 834340105635.dkr.ecr.us-east-1.amazonaws.com/cloudmart-frontend
+  newName: 834340105635.dkr.ecr.us-east-1.amazonaws.com/cloudmart-frontend
+  newTag: 1c67ec054ffe7fc01376efae4eee7d692524f7e6
 - name: 834340105635.dkr.ecr.us-east-1.amazonaws.com/cloudmart-notification
   newName: 834340105635.dkr.ecr.us-east-1.amazonaws.com/cloudmart-notification
   newTag: a57e0c44277cf717da23d8f13b3c1b98c8f9bc98
