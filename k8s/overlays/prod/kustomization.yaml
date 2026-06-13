@@ -1,0 +1,49 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: cloudmart-prod
+
+resources:
+  - ../../base
+
+patches:
+  - target:
+      kind: ServiceAccount
+      name: product-service-sa
+    patch: |-
+      - op: replace
+        path: /metadata/annotations/eks.amazonaws.com~1role-arn
+        value: arn:aws:iam::834340105635:role/product-service-irsa-role-prod
+  - target:
+      kind: ServiceAccount
+      name: user-service-sa
+    patch: |-
+      - op: replace
+        path: /metadata/annotations/eks.amazonaws.com~1role-arn
+        value: arn:aws:iam::834340105635:role/user-service-irsa-role-prod
+  - target:
+      kind: Deployment
+      name: user-service
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: user-service
+      spec:
+        template:
+          spec:
+            containers:
+            - name: user-service
+              env:
+              - name: SECRET_ID
+                value: "arn:aws:secretsmanager:us-east-1:834340105635:secret:cloudmart/user-service/prod/db-credentials-2e1a2540-UOstPc"
+  - target:
+      kind: ConfigMap
+      name: cloudmart-config
+    patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: cloudmart-config
+      data:
+        DYNAMODB_TABLE: "cloudmart-products-prod-2e1a2540"
+        SQS_QUEUE_URL: "https://sqs.us-east-1.amazonaws.com/834340105635/cloudmart-orders-queue-prod-2e1a2540"

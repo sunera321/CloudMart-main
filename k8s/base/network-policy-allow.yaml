@@ -3,7 +3,6 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: allow-dns
-  namespace: cloudmart-prod
 spec:
   podSelector: {}
   policyTypes:
@@ -20,7 +19,6 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: allow-aws-api
-  namespace: cloudmart-prod
 spec:
   podSelector: {}
   policyTypes:
@@ -35,7 +33,6 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: frontend-policy
-  namespace: cloudmart-prod
 spec:
   podSelector:
     matchLabels:
@@ -77,7 +74,6 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: product-service-policy
-  namespace: cloudmart-prod
 spec:
   podSelector:
     matchLabels:
@@ -101,7 +97,6 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: order-service-policy
-  namespace: cloudmart-prod
 spec:
   podSelector:
     matchLabels:
@@ -134,7 +129,6 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: user-service-policy
-  namespace: cloudmart-prod
 spec:
   podSelector:
     matchLabels:
@@ -161,7 +155,6 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: notification-service-policy
-  namespace: cloudmart-prod
 spec:
   podSelector:
     matchLabels:

@@ -8,7 +8,10 @@ resource "kubernetes_namespace" "prometheus" {
     }
   }
 
-  depends_on = [module.eks]
+  depends_on = [
+    module.eks,
+    module.eks.eks_managed_node_groups
+  ]
 }
 
 # Install Prometheus Stack (Prometheus, Grafana, Alertmanager) using the Helm chart
