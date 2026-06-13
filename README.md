@@ -218,3 +218,10 @@ _[If your group used GitHub Copilot, ChatGPT, Claude, or any AI assistant, discl
 
 *IS 4630 Cloud Infrastructure Management | University of Moratuwa | Academic Year 2025/2026*
 
+## Observation 
+
+graphana = http://a48a1c64c97964dcabf1a3cb87ee8191-595621182.us-east-1.elb.amazonaws.com .
+argocd = http://af1c67af7a0394dddacf26ed06c410c9-470392601.us-east-1.elb.amazonaws.com .
+
+## hosted
+ staging_fe =  http://a0258edcbe7134d989c0d7547fb4ed60-1129251973.us-east-1.elb.amazonaws.com
