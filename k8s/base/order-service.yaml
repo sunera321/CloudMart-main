@@ -2,7 +2,6 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: order-service
-  namespace: cloudmart-prod
   labels:
     app: order-service
 spec:
@@ -40,6 +39,21 @@ spec:
             configMapKeyRef:
               name: cloudmart-config
               key: ORDER_QUEUE_BACKEND
+        - name: AWS_REGION
+          valueFrom:
+            configMapKeyRef:
+              name: cloudmart-config
+              key: AWS_REGION
+        - name: SQS_QUEUE_URL
+          valueFrom:
+            configMapKeyRef:
+              name: cloudmart-config
+              key: SQS_QUEUE_URL
+        - name: FROM_EMAIL
+          valueFrom:
+            configMapKeyRef:
+              name: cloudmart-config
+              key: FROM_EMAIL
         resources:
           requests:
             cpu: 100m
@@ -64,7 +78,6 @@ apiVersion: v1
 kind: Service
 metadata:
   name: order-service
-  namespace: cloudmart-prod
 spec:
   selector:
     app: order-service
@@ -77,7 +90,6 @@ apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
   name: order-service-hpa
-  namespace: cloudmart-prod
 spec:
   scaleTargetRef:
     apiVersion: apps/v1

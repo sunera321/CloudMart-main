@@ -110,8 +110,9 @@ async function processOrderEvent(event) {
       `Thank you for shopping with CloudMart!`,
     ].join('\n');
 
-    // In a real system, we'd look up the user's email from user-service
-    const recipientEmail = `${event.userId}@cloudmart.example`;
+    // In a real system, we'd look up the user's email from user-service.
+    // For sandbox testing, use a verified test recipient email if configured.
+    const recipientEmail = process.env.TEST_RECIPIENT_EMAIL || `${event.userId}@cloudmart.example`;
     await sendEmail(recipientEmail, subject, body);
 
     console.log(

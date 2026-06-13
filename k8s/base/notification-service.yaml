@@ -2,7 +2,6 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: notification-service
-  namespace: cloudmart-prod
   labels:
     app: notification-service
 spec:
@@ -10,6 +9,11 @@ spec:
   selector:
     matchLabels:
       app: notification-service
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
   template:
     metadata:
       labels:
@@ -45,6 +49,26 @@ spec:
             configMapKeyRef:
               name: cloudmart-config
               key: NOTIFICATION_POLL_INTERVAL
+        - name: AWS_REGION
+          valueFrom:
+            configMapKeyRef:
+              name: cloudmart-config
+              key: AWS_REGION
+        - name: SQS_QUEUE_URL
+          valueFrom:
+            configMapKeyRef:
+              name: cloudmart-config
+              key: SQS_QUEUE_URL
+        - name: FROM_EMAIL
+          valueFrom:
+            configMapKeyRef:
+              name: cloudmart-config
+              key: FROM_EMAIL
+        - name: TEST_RECIPIENT_EMAIL
+          valueFrom:
+            configMapKeyRef:
+              name: cloudmart-config
+              key: TEST_RECIPIENT_EMAIL
         resources:
           requests:
             cpu: 50m
@@ -69,7 +93,6 @@ apiVersion: v1
 kind: Service
 metadata:
   name: notification-service
-  namespace: cloudmart-prod
 spec:
   selector:
     app: notification-service

@@ -8,7 +8,10 @@ resource "kubernetes_namespace" "prometheus" {
     }
   }
 
-  depends_on = [module.eks]
+  depends_on = [
+    module.eks,
+    module.eks.eks_managed_node_groups
+  ]
 }
 
 # Install Prometheus Stack (Prometheus, Grafana, Alertmanager) using the Helm chart
@@ -16,7 +19,7 @@ resource "helm_release" "prometheus" {
   name       = "prometheus"
   repository = "https://prometheus-community.github.io/helm-charts"
   chart      = "kube-prometheus-stack"
-  version    = "58.2.2" 
+  version    = "58.2.2"
   namespace  = kubernetes_namespace.prometheus.metadata[0].name
 
   wait    = true

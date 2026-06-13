@@ -4,13 +4,14 @@ on:
   push:
     branches:
       - main
+      - dev
     paths:
       - "services/**"
       - ".github/workflows/push-ecr.yml"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   id-token: write
 
 env:
@@ -29,18 +30,23 @@ jobs:
           - service_name: frontend
             service_path: services/frontend
             ecr_repository: cloudmart-frontend
+            k8s_deployment: frontend
           - service_name: product-service
             service_path: services/product-service
             ecr_repository: cloudmart-product
+            k8s_deployment: product-service
           - service_name: order-service
             service_path: services/order-service
             ecr_repository: cloudmart-order
+            k8s_deployment: order-service
           - service_name: user-service
             service_path: services/user-service
             ecr_repository: cloudmart-user
+            k8s_deployment: user-service
           - service_name: notification-service
             service_path: services/notification-service
             ecr_repository: cloudmart-notification
+            k8s_deployment: notification-service
 
     steps:
       - name: Checkout repository
@@ -124,3 +130,36 @@ jobs:
 
           echo "image=$image" >> "$GITHUB_OUTPUT"
           echo "latest_image=$latest_image" >> "$GITHUB_OUTPUT"
+          
+      - name: Setup Kustomize
+        uses: imranismail/setup-kustomize@v2
+        
+      - name: Update Kustomize Image Tag
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REPOSITORY: ${{ matrix.ecr_repository }}
+          IMAGE_TAG: ${{ env.IMAGE_TAG }}
+          K8S_DEPLOYMENT: ${{ matrix.k8s_deployment }}
+        run: |
+          # Determine the target directory based on the branch
+          if [ "${{ github.ref }}" == "refs/heads/main" ]; then
+            TARGET_DIR="k8s/overlays/prod"
+          elif [ "${{ github.ref }}" == "refs/heads/dev" ]; then
+            TARGET_DIR="k8s/overlays/staging"
+          else
+            echo "Branch not configured for GitOps deployment."
+            exit 0
+          fi
+          
+          cd $TARGET_DIR
+          kustomize edit set image $ECR_REGISTRY/$ECR_REPOSITORY=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+          
+      - name: Commit and Push changes
+        run: |
+          if [ "${{ github.ref }}" == "refs/heads/main" ] || [ "${{ github.ref }}" == "refs/heads/dev" ]; then
+            git config --global user.name "github-actions[bot]"
+            git config --global user.email "github-actions[bot]@users.noreply.github.com"
+            git add k8s/overlays/
+            git diff --quiet && git diff --staged --quiet || git commit -m "chore(gitops): update image tag for ${{ matrix.service_name }} to ${{ env.IMAGE_TAG }}"
+            git push origin HEAD:${{ github.ref }}
+          fi

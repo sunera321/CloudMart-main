@@ -17,3 +17,6 @@ __pycache__/
 
 # Docs
 aidocs/
+
+# Local k8s secrets (do not commit)
+k8s/secret.yaml
