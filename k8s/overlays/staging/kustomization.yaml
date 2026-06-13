@@ -3,47 +3,51 @@ kind: Kustomization
 namespace: cloudmart-staging
 
 resources:
-  - ../../base
+- ../../base
 
 patches:
-  - target:
-      kind: ServiceAccount
-      name: product-service-sa
-    patch: |-
-      - op: replace
-        path: /metadata/annotations/eks.amazonaws.com~1role-arn
-        value: arn:aws:iam::834340105635:role/product-service-irsa-role-staging
-  - target:
-      kind: ServiceAccount
-      name: user-service-sa
-    patch: |-
-      - op: replace
-        path: /metadata/annotations/eks.amazonaws.com~1role-arn
-        value: arn:aws:iam::834340105635:role/user-service-irsa-role-staging
-  - target:
-      kind: Deployment
+- patch: |-
+    - op: replace
+      path: /metadata/annotations/eks.amazonaws.com~1role-arn
+      value: arn:aws:iam::834340105635:role/product-service-irsa-role-staging
+  target:
+    kind: ServiceAccount
+    name: product-service-sa
+- patch: |-
+    - op: replace
+      path: /metadata/annotations/eks.amazonaws.com~1role-arn
+      value: arn:aws:iam::834340105635:role/user-service-irsa-role-staging
+  target:
+    kind: ServiceAccount
+    name: user-service-sa
+- patch: |-
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
       name: user-service
-    patch: |-
-      apiVersion: apps/v1
-      kind: Deployment
-      metadata:
-        name: user-service
-      spec:
-        template:
-          spec:
-            containers:
-            - name: user-service
-              env:
-              - name: SECRET_ID
-                value: "arn:aws:secretsmanager:us-east-1:834340105635:secret:cloudmart/user-service/staging/db-credentials-PLACEHOLDER"
-  - target:
-      kind: ConfigMap
+    spec:
+      template:
+        spec:
+          containers:
+          - name: user-service
+            env:
+            - name: SECRET_ID
+              value: "arn:aws:secretsmanager:us-east-1:834340105635:secret:cloudmart/user-service/staging/db-credentials-PLACEHOLDER"
+  target:
+    kind: Deployment
+    name: user-service
+- patch: |-
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
       name: cloudmart-config
-    patch: |-
-      apiVersion: v1
-      kind: ConfigMap
-      metadata:
-        name: cloudmart-config
-      data:
-        DYNAMODB_TABLE: "cloudmart-products-staging-PLACEHOLDER"
-        SQS_QUEUE_URL: "https://sqs.us-east-1.amazonaws.com/834340105635/cloudmart-orders-queue-staging-PLACEHOLDER"
+    data:
+      DYNAMODB_TABLE: "cloudmart-products-staging-PLACEHOLDER"
+      SQS_QUEUE_URL: "https://sqs.us-east-1.amazonaws.com/834340105635/cloudmart-orders-queue-staging-PLACEHOLDER"
+  target:
+    kind: ConfigMap
+    name: cloudmart-config
+images:
+- name: 834340105635.dkr.ecr.us-east-1.amazonaws.com/cloudmart-notification
+  newName: 834340105635.dkr.ecr.us-east-1.amazonaws.com/cloudmart-notification
+  newTag: a57e0c44277cf717da23d8f13b3c1b98c8f9bc98
