@@ -35,7 +35,7 @@ patches:
             - name: user-service
               env:
               - name: SECRET_ID
-                value: "arn:aws:secretsmanager:us-east-1:834340105635:secret:cloudmart/user-service/prod/db-credentials-PLACEHOLDER"
+                value: "arn:aws:secretsmanager:us-east-1:834340105635:secret:cloudmart/user-service/prod/db-credentials-2e1a2540-UOstPc"
   - target:
       kind: ConfigMap
       name: cloudmart-config
@@ -45,5 +45,5 @@ patches:
       metadata:
         name: cloudmart-config
       data:
-        DYNAMODB_TABLE: "cloudmart-products-prod-PLACEHOLDER"
-        SQS_QUEUE_URL: "https://sqs.us-east-1.amazonaws.com/834340105635/cloudmart-orders-queue-prod-PLACEHOLDER"
+        DYNAMODB_TABLE: "cloudmart-products-prod-2e1a2540"
+        SQS_QUEUE_URL: "https://sqs.us-east-1.amazonaws.com/834340105635/cloudmart-orders-queue-prod-2e1a2540"
