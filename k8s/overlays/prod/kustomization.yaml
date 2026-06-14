@@ -21,6 +21,20 @@ patches:
         path: /metadata/annotations/eks.amazonaws.com~1role-arn
         value: arn:aws:iam::834340105635:role/user-service-irsa-role-prod
   - target:
+      kind: ServiceAccount
+      name: order-service-sa
+    patch: |-
+      - op: replace
+        path: /metadata/annotations/eks.amazonaws.com~1role-arn
+        value: arn:aws:iam::834340105635:role/order-service-irsa-role-prod
+  - target:
+      kind: ServiceAccount
+      name: notification-service-sa
+    patch: |-
+      - op: replace
+        path: /metadata/annotations/eks.amazonaws.com~1role-arn
+        value: arn:aws:iam::834340105635:role/notification-service-irsa-role-prod
+  - target:
       kind: Deployment
       name: user-service
     patch: |-
