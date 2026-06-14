@@ -33,12 +33,14 @@ resource "aws_security_group" "rds_sg" {
 
 # The Multi-AZ RDS PostgreSQL Instance
 resource "aws_db_instance" "user_db" {
-  identifier        = "cloudmart-user-db"
+  for_each = toset(var.environments)
+
+  identifier        = "cloudmart-user-db-${each.key}"
   engine            = "postgres"
   engine_version    = "15"
   instance_class    = "db.t3.micro"
   allocated_storage = 20
-  db_name           = "cloudmart_users"
+  db_name           = "cloudmart_users_${each.key}"
   username          = var.db_username
   password          = var.db_password
 
@@ -55,24 +57,26 @@ resource "aws_db_instance" "user_db" {
 # ---------------------------------------------------------------
 
 resource "aws_secretsmanager_secret" "user_db_secret" {
-  name = "cloudmart/user-service/db-credentials-${random_id.suffix.hex}"
+  for_each = toset(var.environments)
+  name     = "cloudmart/user-service/${each.key}/db-credentials-${random_id.suffix.hex}"
 }
 
 resource "aws_secretsmanager_secret_version" "user_db_secret_version" {
-  secret_id = aws_secretsmanager_secret.user_db_secret.id
+  for_each  = toset(var.environments)
+  secret_id = aws_secretsmanager_secret.user_db_secret[each.key].id
   secret_string = jsonencode({
-    username = aws_db_instance.user_db.username
-    password = aws_db_instance.user_db.password
-    host     = split(":", aws_db_instance.user_db.endpoint)[0]
+    username = aws_db_instance.user_db[each.key].username
+    password = aws_db_instance.user_db[each.key].password
+    host     = split(":", aws_db_instance.user_db[each.key].endpoint)[0]
     port     = 5432
-    dbname   = aws_db_instance.user_db.db_name
+    dbname   = aws_db_instance.user_db[each.key].db_name
   })
 }
 
-output "rds_endpoint" {
-  value = aws_db_instance.user_db.endpoint
+output "rds_endpoints" {
+  value = { for k, v in aws_db_instance.user_db : k => v.endpoint }
 }
 
-output "user_db_secret_arn" {
-  value = aws_secretsmanager_secret.user_db_secret.arn
+output "user_db_secret_arns" {
+  value = { for k, v in aws_secretsmanager_secret.user_db_secret : k => v.arn }
 }

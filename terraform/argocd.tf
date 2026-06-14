@@ -8,7 +8,10 @@ resource "kubernetes_namespace" "argocd" {
     }
   }
 
-  depends_on = [module.eks]
+  depends_on = [
+    module.eks,
+    module.eks.eks_managed_node_groups
+  ]
 }
 
 # Install Argo CD using the Argo Helm chart
