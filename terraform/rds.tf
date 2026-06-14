@@ -31,6 +31,17 @@ resource "aws_security_group" "rds_sg" {
   }
 }
 
+# Parameter group to enforce SSL
+resource "aws_db_parameter_group" "user_db_params" {
+  name   = "cloudmart-postgres-params"
+  family = "postgres15"
+
+  parameter {
+    name  = "rds.force_ssl"
+    value = "1"
+  }
+}
+
 # The Multi-AZ RDS PostgreSQL Instance
 resource "aws_db_instance" "user_db" {
   for_each = toset(var.environments)
@@ -43,6 +54,10 @@ resource "aws_db_instance" "user_db" {
   db_name           = "cloudmart_users_${each.key}"
   username          = var.db_username
   password          = var.db_password
+
+  # Security Features
+  storage_encrypted    = true
+  parameter_group_name = aws_db_parameter_group.user_db_params.name
 
   # Enable Multi-AZ for High Availability
   multi_az = true
