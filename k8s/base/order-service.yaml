@@ -1,3 +1,10 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: order-service-sa
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::834340105635:role/order-service-irsa-role
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -19,8 +26,7 @@ spec:
       labels:
         app: order-service
     spec:
-      # TODO: Add serviceAccountName for workload identity
-      # serviceAccountName: order-service-sa
+      serviceAccountName: order-service-sa
       containers:
       - name: order-service
         image: 834340105635.dkr.ecr.us-east-1.amazonaws.com/cloudmart-order:latest
