@@ -59,6 +59,11 @@ resource "aws_db_instance" "user_db" {
   storage_encrypted    = true
   parameter_group_name = aws_db_parameter_group.user_db_params.name
 
+  # Backup and Recovery
+  backup_retention_period = 7
+  backup_window           = "03:00-04:00"
+  maintenance_window      = "sun:04:30-sun:05:30"
+
   # Enable Multi-AZ for High Availability
   multi_az = true
 
