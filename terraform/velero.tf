@@ -149,6 +149,16 @@ resource "helm_release" "velero" {
     value = aws_iam_role.velero.arn
   }
 
+  # ---- Backup Schedule ----
+  set {
+    name  = "schedules.daily-cluster-backup.schedule"
+    value = "0 3 * * *"
+  }
+  set {
+    name  = "schedules.daily-cluster-backup.template.ttl"
+    value = "168h"
+  }
+
   set {
     name  = "initContainers[0].name"
     value = "velero-plugin-for-aws"
