@@ -12,7 +12,9 @@ metadata:
   labels:
     app: notification-service
 spec:
-  replicas: 1    # Single replica is fine — it's a queue consumer
+  replicas: 2    # 2 replicas: SQS deduplicates at infra level so no duplicate emails.
+                 # Required for PDB (minAvailable: 1) to be meaningful — a PDB with
+                 # minAvailable: 1 on a single replica blocks all node drains entirely.
   selector:
     matchLabels:
       app: notification-service

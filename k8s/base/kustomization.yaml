@@ -14,4 +14,5 @@ resources:
   - user-service.yaml
   - cluster-secret-store.yaml   # ESO connection config to AWS Secrets Manager
   - external-secret-jwt.yaml    # Syncs JWT_SECRET: AWS SM → cloudmart-secrets K8s Secret
-  - external-secret-db.yaml     # Syncs DB creds: AWS SM → user-db-credentials K8s Secret
+  - external-secret-db.yaml     # Syncs DB creds: AWS SM → user-db-credentials K8s Secret
+  - pdb.yaml                    # Pod Disruption Budgets — guarantees minAvailable: 1 per service
