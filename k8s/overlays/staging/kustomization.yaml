@@ -3,51 +3,55 @@ kind: Kustomization
 namespace: cloudmart-staging
 
 resources:
-  - ../../base
+- ../../base
 
-patches:
-  - target:
-      kind: ServiceAccount
-      name: product-service-sa
-    patch: |-
-      - op: replace
-        path: /metadata/annotations/eks.amazonaws.com~1role-arn
-        value: arn:aws:iam::834340105635:role/product-service-irsa-role-staging
-  - target:
-      kind: ServiceAccount
-      name: user-service-sa
-    patch: |-
-      - op: replace
-        path: /metadata/annotations/eks.amazonaws.com~1role-arn
-        value: arn:aws:iam::834340105635:role/user-service-irsa-role-staging
-  - target:
-      kind: ServiceAccount
-      name: order-service-sa
-    patch: |-
-      - op: replace
-        path: /metadata/annotations/eks.amazonaws.com~1role-arn
-        value: arn:aws:iam::834340105635:role/order-service-irsa-role-staging
-  - target:
-      kind: ServiceAccount
-      name: notification-service-sa
-    patch: |-
-      - op: replace
-        path: /metadata/annotations/eks.amazonaws.com~1role-arn
-        value: arn:aws:iam::834340105635:role/notification-service-irsa-role-staging
   # Patch ExternalSecret to use the staging-specific AWS Secrets Manager path.
   # The base ExternalSecret defaults to prod; this overrides the remoteRef keys.
-  - path: external-secret-db-patch.yaml
-    target:
-      kind: ExternalSecret
-      name: user-db-credentials
-  - target:
-      kind: ConfigMap
+patches:
+- patch: |-
+    - op: replace
+      path: /metadata/annotations/eks.amazonaws.com~1role-arn
+      value: arn:aws:iam::834340105635:role/product-service-irsa-role-staging
+  target:
+    kind: ServiceAccount
+    name: product-service-sa
+- patch: |-
+    - op: replace
+      path: /metadata/annotations/eks.amazonaws.com~1role-arn
+      value: arn:aws:iam::834340105635:role/user-service-irsa-role-staging
+  target:
+    kind: ServiceAccount
+    name: user-service-sa
+- patch: |-
+    - op: replace
+      path: /metadata/annotations/eks.amazonaws.com~1role-arn
+      value: arn:aws:iam::834340105635:role/order-service-irsa-role-staging
+  target:
+    kind: ServiceAccount
+    name: order-service-sa
+- patch: |-
+    - op: replace
+      path: /metadata/annotations/eks.amazonaws.com~1role-arn
+      value: arn:aws:iam::834340105635:role/notification-service-irsa-role-staging
+  target:
+    kind: ServiceAccount
+    name: notification-service-sa
+- path: external-secret-db-patch.yaml
+  target:
+    kind: ExternalSecret
+    name: user-db-credentials
+- patch: |-
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
       name: cloudmart-config
-    patch: |-
-      apiVersion: v1
-      kind: ConfigMap
-      metadata:
-        name: cloudmart-config
-      data:
-        DYNAMODB_TABLE: "cloudmart-products-staging-2e1a2540"
-        SQS_QUEUE_URL: "https://sqs.us-east-1.amazonaws.com/834340105635/cloudmart-orders-queue-staging-2e1a2540"
+    data:
+      DYNAMODB_TABLE: "cloudmart-products-staging-2e1a2540"
+      SQS_QUEUE_URL: "https://sqs.us-east-1.amazonaws.com/834340105635/cloudmart-orders-queue-staging-2e1a2540"
+  target:
+    kind: ConfigMap
+    name: cloudmart-config
+images:
+- name: 834340105635.dkr.ecr.us-east-1.amazonaws.com/cloudmart-order
+  newName: 834340105635.dkr.ecr.us-east-1.amazonaws.com/cloudmart-order
+  newTag: 07d2703746218d5e7865c132098dac665d7c9a91
