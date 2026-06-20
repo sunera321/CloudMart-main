@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - dev
+      - develop
     paths:
       - "services/**"
       - ".github/workflows/push-ecr.yml"
@@ -13,6 +14,11 @@ on:
 permissions:
   contents: write
   id-token: write
+  security-events: write
+
+concurrency:
+  group: cloudmart-ecr-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   AWS_REGION: ${{ vars.AWS_REGION }}
@@ -20,39 +26,41 @@ env:
 
 jobs:
   publish:
-    name: Build and push ${{ matrix.service_name }}
+    name: Build, scan, push, and update GitOps - ${{ matrix.service_name }}
     runs-on: ubuntu-latest
 
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         include:
           - service_name: frontend
             service_path: services/frontend
             ecr_repository: cloudmart-frontend
-            k8s_deployment: frontend
+
           - service_name: product-service
             service_path: services/product-service
             ecr_repository: cloudmart-product
-            k8s_deployment: product-service
+
           - service_name: order-service
             service_path: services/order-service
             ecr_repository: cloudmart-order
-            k8s_deployment: order-service
+
           - service_name: user-service
             service_path: services/user-service
             ecr_repository: cloudmart-user
-            k8s_deployment: user-service
+
           - service_name: notification-service
             service_path: services/notification-service
             ecr_repository: cloudmart-notification
-            k8s_deployment: notification-service
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Validate ECR publish configuration
+      - name: Validate required configuration
         shell: bash
         env:
           AWS_ROLE_TO_ASSUME: ${{ secrets.AWS_ROLE_TO_ASSUME }}
@@ -73,18 +81,67 @@ jobs:
 
           exit "$missing"
 
-      - name: Run Python syntax check
+      - name: Run Python checks
         if: matrix.service_name == 'product-service' || matrix.service_name == 'user-service'
         shell: bash
-        run: python3 -m py_compile "${{ matrix.service_path }}/app.py"
+        working-directory: ${{ matrix.service_path }}
+        run: |
+          set -euo pipefail
 
-      - name: Run Node.js syntax check
+          python3 -m py_compile app.py
+
+          if [ -f requirements.txt ]; then
+            python3 -m pip install --upgrade pip
+            python3 -m pip install -r requirements.txt
+          fi
+
+          if [ -d tests ]; then
+            python3 -m pip install pytest
+            python3 -m pytest tests
+          else
+            echo "No Python tests directory found. Skipping pytest."
+          fi
+
+      - name: Run Node.js checks
         if: matrix.service_name == 'order-service' || matrix.service_name == 'notification-service'
         shell: bash
-        run: node --check "${{ matrix.service_path }}/src/index.js"
+        working-directory: ${{ matrix.service_path }}
+        run: |
+          set -euo pipefail
 
-      - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v6
+          node --check src/index.js
+
+          if [ -f package.json ]; then
+            if [ -f package-lock.json ]; then
+              npm ci
+            else
+              npm install
+            fi
+
+            npm test --if-present
+          fi
+
+      - name: Run frontend build check
+        if: matrix.service_name == 'frontend'
+        shell: bash
+        working-directory: ${{ matrix.service_path }}
+        run: |
+          set -euo pipefail
+
+          if [ -f package.json ]; then
+            if [ -f package-lock.json ]; then
+              npm ci
+            else
+              npm install
+            fi
+
+            npm run build --if-present
+          else
+            echo "No frontend package.json found. Skipping frontend build check."
+          fi
+
+      - name: Configure AWS credentials using OIDC
+        uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_TO_ASSUME }}
           aws-region: ${{ env.AWS_REGION }}
@@ -107,10 +164,11 @@ jobs:
               --repository-name "$ECR_REPOSITORY" \
               --image-scanning-configuration scanOnPush=true \
               >/dev/null
+
             echo "Created ECR repository: $ECR_REPOSITORY"
           fi
 
-      - name: Build and push image
+      - name: Build Docker image
         id: build-image
         shell: bash
         env:
@@ -121,54 +179,134 @@ jobs:
         run: |
           set -euo pipefail
 
-          image="$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
-          latest_image="$ECR_REGISTRY/$ECR_REPOSITORY:latest"
+          IMAGE_NAME="$ECR_REGISTRY/$ECR_REPOSITORY"
+          IMAGE_URI="$IMAGE_NAME:$IMAGE_TAG"
+          LATEST_IMAGE_URI="$IMAGE_NAME:latest"
 
-          docker build --pull --tag "$image" --tag "$latest_image" "$SERVICE_PATH"
-          docker push "$image"
-          docker push "$latest_image"
+          docker build \
+            --pull \
+            --tag "$IMAGE_URI" \
+            --tag "$LATEST_IMAGE_URI" \
+            "$SERVICE_PATH"
 
-          echo "image=$image" >> "$GITHUB_OUTPUT"
-          echo "latest_image=$latest_image" >> "$GITHUB_OUTPUT"
-          
+          echo "image_name=$IMAGE_NAME" >> "$GITHUB_OUTPUT"
+          echo "image_uri=$IMAGE_URI" >> "$GITHUB_OUTPUT"
+          echo "latest_image_uri=$LATEST_IMAGE_URI" >> "$GITHUB_OUTPUT"
+
+      - name: Scan Docker image with Trivy
+        uses: aquasecurity/trivy-action@0.24.0
+        with:
+          image-ref: ${{ steps.build-image.outputs.image_uri }}
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          vuln-type: "os,library"
+          severity: "CRITICAL"
+
+      - name: Push Docker image to ECR
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          docker push "${{ steps.build-image.outputs.image_uri }}"
+          docker push "${{ steps.build-image.outputs.latest_image_uri }}"
+
       - name: Setup Kustomize
         uses: imranismail/setup-kustomize@v2
-        
-      - name: Update Kustomize Image Tag
-        env:
-          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
-          ECR_REPOSITORY: ${{ matrix.ecr_repository }}
-          IMAGE_TAG: ${{ env.IMAGE_TAG }}
-          K8S_DEPLOYMENT: ${{ matrix.k8s_deployment }}
+
+      - name: Install kubeconform
+        shell: bash
         run: |
-          # Determine the target directory based on the branch
-          if [ "${{ github.ref }}" == "refs/heads/main" ]; then
+          set -euo pipefail
+
+          KUBECONFORM_VERSION="0.6.7"
+
+          curl -sSL \
+            "https://github.com/yannh/kubeconform/releases/download/v${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
+            | tar xz
+
+          sudo mv kubeconform /usr/local/bin/kubeconform
+          kubeconform -v
+
+      - name: Update Kustomize image tag
+        id: update-kustomize
+        shell: bash
+        env:
+          IMAGE_NAME: ${{ steps.build-image.outputs.image_name }}
+          IMAGE_URI: ${{ steps.build-image.outputs.image_uri }}
+        run: |
+          set -euo pipefail
+
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
             TARGET_DIR="k8s/overlays/prod"
-          elif [ "${{ github.ref }}" == "refs/heads/dev" ]; then
+          elif [ "${{ github.ref }}" = "refs/heads/dev" ] || [ "${{ github.ref }}" = "refs/heads/develop" ]; then
             TARGET_DIR="k8s/overlays/staging"
           else
-            echo "Branch not configured for GitOps deployment."
+            echo "Branch is not configured for deployment."
             exit 0
           fi
-          
-          cd $TARGET_DIR
-          kustomize edit set image $ECR_REGISTRY/$ECR_REPOSITORY=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
-          
-      - name: Commit and Push changes
+
+          echo "target_dir=$TARGET_DIR" >> "$GITHUB_OUTPUT"
+
+          cd "$TARGET_DIR"
+
+          kustomize edit set image "$IMAGE_NAME=$IMAGE_URI"
+
+      - name: Validate Kubernetes manifests
+        shell: bash
         run: |
-          if [ "${{ github.ref }}" == "refs/heads/main" ] || [ "${{ github.ref }}" == "refs/heads/dev" ]; then
-            git config --global user.name "github-actions[bot]"
-            git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          set -euo pipefail
 
-            git add k8s/overlays/
-            if git diff --staged --quiet; then
-              echo "No changes to commit."
-              exit 0
+          TARGET_DIR="${{ steps.update-kustomize.outputs.target_dir }}"
+
+          if [ -z "$TARGET_DIR" ]; then
+            echo "No target directory selected. Skipping validation."
+            exit 0
+          fi
+
+          kustomize build "$TARGET_DIR" | kubeconform \
+            -strict \
+            -summary \
+            -ignore-missing-schemas \
+            -
+
+      - name: Commit and push GitOps changes
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [ "${{ github.ref }}" != "refs/heads/main" ] && \
+             [ "${{ github.ref }}" != "refs/heads/dev" ] && \
+             [ "${{ github.ref }}" != "refs/heads/develop" ]; then
+            echo "Branch is not configured for GitOps update."
+            exit 0
+          fi
+
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+
+          git add k8s/overlays/
+
+          if git diff --staged --quiet; then
+            echo "No GitOps changes to commit."
+            exit 0
+          fi
+
+          git commit -m "chore(gitops): update ${{ matrix.service_name }} image to ${{ env.IMAGE_TAG }}"
+
+          pushed=false
+
+          for i in {1..5}; do
+            if git pull origin "${{ github.ref_name }}" --rebase && git push origin "HEAD:${{ github.ref_name }}"; then
+              pushed=true
+              break
             fi
-            git commit -m "chore(gitops): update image tag for ${{ matrix.service_name }} to ${{ env.IMAGE_TAG }}"
 
-            # Retry mechanism for pushing changes to handle race conditions
-            for i in {1..5}; do
-              git pull origin ${{ github.ref_name }} --rebase && git push origin HEAD:${{ github.ref }} && break || sleep 10
-            done
+            echo "Push failed. Retry $i/5..."
+            sleep 10
+          done
+
+          if [ "$pushed" != "true" ]; then
+            echo "::error::Failed to push GitOps manifest changes after 5 attempts."
+            exit 1
           fi
