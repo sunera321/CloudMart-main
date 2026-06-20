@@ -46,3 +46,9 @@ variable "db_password" {
   sensitive   = true
   default     = "TempPassword123!"
 }
+
+variable "jwt_secret_value" {
+  description = "The JWT signing secret. Must be a strong random string (32+ chars). Never hard-code — pass via -var flag or CI/CD secrets."
+  type        = string
+  sensitive   = true
+}

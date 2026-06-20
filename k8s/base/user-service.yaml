@@ -39,8 +39,35 @@ spec:
           value: "postgres"
         - name: AWS_REGION
           value: "us-east-1"
-        - name: SECRET_ID
-          value: "arn:aws:secretsmanager:us-east-1:834340105635:secret:cloudmart/user-service/db-credentials-adb8ce79-IKnlBA"
+        # DB credentials are now sourced from the 'user-db-credentials' K8s Secret,
+        # which is created and kept up-to-date by External Secrets Operator (ESO).
+        # ESO syncs these values from AWS Secrets Manager every hour, enabling
+        # automatic credential rotation without pod restarts or app-layer AWS SDK calls.
+        - name: DB_HOST
+          valueFrom:
+            secretKeyRef:
+              name: user-db-credentials
+              key: DB_HOST
+        - name: DB_PORT
+          valueFrom:
+            secretKeyRef:
+              name: user-db-credentials
+              key: DB_PORT
+        - name: DB_NAME
+          valueFrom:
+            secretKeyRef:
+              name: user-db-credentials
+              key: DB_NAME
+        - name: DB_USER
+          valueFrom:
+            secretKeyRef:
+              name: user-db-credentials
+              key: DB_USER
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: user-db-credentials
+              key: DB_PASSWORD
         - name: JWT_SECRET
           valueFrom:
             secretKeyRef:
