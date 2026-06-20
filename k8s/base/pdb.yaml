@@ -1,0 +1,74 @@
+# pdb.yaml — Pod Disruption Budgets for all CloudMart services
+#
+# WHY: Without a PDB, Kubernetes can evict ALL pods of a deployment
+# simultaneously during voluntary disruptions (node drains, cluster
+# upgrades, spot instance terminations). This causes complete downtime
+# even when replicas > 1.
+#
+# HOW: minAvailable: 1 tells the eviction API "never evict a pod from
+# this service if it would leave fewer than 1 replica running." This
+# guarantees at least one replica is always serving traffic during
+# any voluntary disruption.
+#
+# NOTE: PDBs only protect against VOLUNTARY disruptions (drain, eviction).
+# Involuntary disruptions (node crash, OOM kill) are not covered —
+# those are handled by the replicaCount + cluster multi-AZ setup.
+
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: frontend-pdb
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: frontend
+
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: user-service-pdb
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: user-service
+
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: product-service-pdb
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: product-service
+
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: order-service-pdb
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: order-service
+
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: notification-service-pdb
+spec:
+  # notification-service is scaled to 2 replicas (see notification-service.yaml).
+  # minAvailable: 1 is meaningful only because replicas >= 2.
+  # With 2 replicas on SQS, the second replica continues consuming the
+  # queue while the first is being disrupted — no message processing gap.
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: notification-service
