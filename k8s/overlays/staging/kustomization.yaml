@@ -34,22 +34,12 @@ patches:
       - op: replace
         path: /metadata/annotations/eks.amazonaws.com~1role-arn
         value: arn:aws:iam::834340105635:role/notification-service-irsa-role-staging
-  - target:
-      kind: Deployment
-      name: user-service
-    patch: |-
-      apiVersion: apps/v1
-      kind: Deployment
-      metadata:
-        name: user-service
-      spec:
-        template:
-          spec:
-            containers:
-            - name: user-service
-              env:
-              - name: SECRET_ID
-                value: "arn:aws:secretsmanager:us-east-1:834340105635:secret:cloudmart/user-service/staging/db-credentials-2e1a2540-1e8nsL"
+  # Patch ExternalSecret to use the staging-specific AWS Secrets Manager path.
+  # The base ExternalSecret defaults to prod; this overrides the remoteRef keys.
+  - path: external-secret-db-patch.yaml
+    target:
+      kind: ExternalSecret
+      name: user-db-credentials
   - target:
       kind: ConfigMap
       name: cloudmart-config

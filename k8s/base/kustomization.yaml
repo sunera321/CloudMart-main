@@ -10,5 +10,8 @@ resources:
   - notification-service.yaml
   - order-service.yaml
   - product-service.yaml
-  - secret.yaml
+  # secret.yaml removed — secrets are now created and managed by ESO
   - user-service.yaml
+  - cluster-secret-store.yaml   # ESO connection config to AWS Secrets Manager
+  - external-secret-jwt.yaml    # Syncs JWT_SECRET: AWS SM → cloudmart-secrets K8s Secret
+  - external-secret-db.yaml     # Syncs DB creds: AWS SM → user-db-credentials K8s Secret
