@@ -18,8 +18,6 @@ from flask import Flask, jsonify, request, abort
 import bcrypt
 import jwt as pyjwt
 
-import boto3
-import json
 import psycopg2
 from psycopg2.extras import RealDictCursor
 
@@ -81,28 +79,33 @@ class InMemoryUserStore:
 
 class PostgresUserStore:
     def __init__(self):
-        secret_id = os.environ.get("SECRET_ID")
-        region_name = os.environ.get("AWS_REGION", "us-east-1")
-        
-        # 1. Fetch credentials from AWS Secrets Manager using IRSA identity
-        session = boto3.session.Session()
-        client = session.client(service_name='secretsmanager', region_name=region_name)
-        
-        try:
-            get_secret_value_response = client.get_secret_value(SecretId=secret_id)
-            secret = json.loads(get_secret_value_response['SecretString'])
-        except Exception as e:
-            logger.error(f"Failed to retrieve secret: {e}")
-            raise e
+        # DB credentials are injected directly as environment variables by the
+        # External Secrets Operator (ESO), which syncs them from AWS Secrets Manager.
+        # The app no longer needs to call AWS SDK — ESO handles that at the infra layer.
+        db_host     = os.environ.get("DB_HOST")
+        db_port     = os.environ.get("DB_PORT", "5432")
+        db_name     = os.environ.get("DB_NAME")
+        db_user     = os.environ.get("DB_USER")
+        db_password = os.environ.get("DB_PASSWORD")
 
-        # 2. Establish connection to RDS
+        missing = [k for k, v in {
+            "DB_HOST": db_host, "DB_NAME": db_name,
+            "DB_USER": db_user, "DB_PASSWORD": db_password,
+        }.items() if not v]
+        if missing:
+            raise RuntimeError(
+                f"Missing required database environment variables: {', '.join(missing)}. "
+                "Ensure the ESO ExternalSecret 'user-db-credentials' has synced successfully."
+            )
+
+        # Establish connection to RDS using env-var credentials
         try:
             self.conn = psycopg2.connect(
-                host=secret['host'],
-                port=secret['port'],
-                dbname=secret['dbname'],
-                user=secret['username'],
-                password=secret['password']
+                host=db_host,
+                port=int(db_port),
+                dbname=db_name,
+                user=db_user,
+                password=db_password
             )
             self.conn.autocommit = True
             self._init_db()
