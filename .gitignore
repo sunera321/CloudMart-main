@@ -23,3 +23,7 @@ k8s/secret.yaml
 
 #python virtual environment
 venv/
+
+# Terraform state
+terraform/*.tfstate
+terraform/*.tfstate.*
